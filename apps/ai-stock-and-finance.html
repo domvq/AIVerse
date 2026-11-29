@@ -1474,7 +1474,39 @@ function init(){
   }catch(err){st.textContent='';throw err;}});
 
 
- window.addEventListener('hashchange',()=>show(hashView()));
+ /* ---------- examples for empty states (button added by empty-fill.js) ---------- */
+(function(){
+ const clone=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
+ const dAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return d;};
+ const dIn=n=>dAgo(-n);
+ const at=(d,h,m)=>{const x=new Date(d);x.setHours(h,m||0,0,0);return x;};
+ const EF=[
+  {m:/^No alerts yet/,label:'Add example alerts',keys:['alerts'],fill(){S.alerts.push({id:uid(),sym:'AAPL',cond:'above',price:400,triggered:false,example:true},{id:uid(),sym:'NVDA',cond:'below',price:80,triggered:false,example:true});}},
+  {m:/^(Your )?[Ww]atchlist is empty/,label:'Add popular stocks',keys:['watchlist'],fill(){['AAPL','MSFT','NVDA','AMZN','SPY'].forEach(s=>{if(!S.watchlist.includes(s))S.watchlist.push(s);});}},
+  {m:/^Add your investments/,label:'Add example investments',keys:['holdings'],fill(){const a='Example brokerage';[['AAPL',10,150],['MSFT',5,310],['VTI',20,210],['BND',15,72]].forEach(([sym,shares,cost])=>S.holdings.push({id:uid(),sym,shares,cost,account:a,added:today(),example:true}));}},
+  {m:/^(No open positions|No orders yet)/,when:()=>!S.paper.start,label:'Start with $100,000 practice cash',keys:['paper'],done:'Your practice account has $100,000. Try a trade.',fill(){S.paper={cash:100000,start:100000,positions:{},orders:[]};}},
+  {m:/^(No spending yet|Upload statements|No transactions( for this month)?\.?$|Upload 2 or more months|Upload at least one past month)/,label:'Add example transactions',keys:['tx','budgets'],fill(){
+    const now=new Date(),T=today(),plan=[[1,2400,'Paycheck','Income'],[15,2400,'Paycheck','Income'],[1,-1450,'Rent','Housing'],[2,-30,'Gym membership','Health'],[3,-92.3,'Grocery store','Groceries'],[5,-85.4,'Electric bill','Utilities'],[6,-38.5,'Dinner out','Dining'],[8,-15.49,'Netflix','Subscriptions'],[9,-45,'Gas station','Transportation'],[10,-104.75,'Grocery store','Groceries'],[12,-11.99,'Spotify','Subscriptions'],[14,-60,'Phone bill','Utilities'],[17,-88.1,'Grocery store','Groceries'],[18,-64.2,'Online order','Shopping'],[20,-42,'Dinner out','Dining'],[23,-41.5,'Gas station','Transportation'],[24,-97.6,'Grocery store','Groceries'],[26,-28,'Movie night','Entertainment']];
+    for(let k=2;k>=0;k--){const y=now.getFullYear(),mo=now.getMonth()-k;plan.forEach(([d,amt,desc,cat])=>{const dt=ymd(new Date(y,mo,d));if(dt>T)return;S.tx.push({id:uid(),date:dt,desc,amount:amt,cat,source:'example',example:true});});}
+    if(!Object.keys(S.budgets||{}).length)S.budgets={Groceries:450,Dining:150,Shopping:150,Transportation:150,Entertainment:100,Subscriptions:40};}},
+  {m:/^Set a goal/,label:'Add example goals',keys:['goals'],fill(){S.goals.push({id:uid(),name:'Emergency fund',target:10000,saved:2500,date:ymd(dIn(365)),example:true},{id:uid(),name:'Vacation',target:3000,saved:800,date:ymd(dIn(180)),example:true});}},
+  {m:/^No coins yet/,label:'Add Bitcoin and Ethereum',keys:['crypto'],fill(){['bitcoin','ethereum'].forEach(c=>{if(!S.crypto.includes(c))S.crypto.push(c);});}},
+  {m:/^No recurring investments yet/,label:'Add an example plan',keys:['autoInvest'],fill(){const n=new Date();S.autoInvest.push({id:uid(),sym:'VTI',amount:100,freq:'monthly',next:ymd(new Date(n.getFullYear(),n.getMonth()+1,1)),on:true,log:[],example:true});}},
+  {m:/^Add your credit cards and loans/,label:'Add example debts',keys:['accounts'],fill(){S.accounts.push({id:uid(),name:'Credit card',kind:'credit-card',type:'liability',balance:2400,apr:22.9,min:75,example:true},{id:uid(),name:'Car loan',kind:'loan',type:'liability',balance:9800,apr:6.5,min:310,example:true});}},
+  {m:/^Search a (ticker|company or ticker)/,label:'Show an example',noRender:true,keepScroll:true,done:'Showing an example stock.',fill(){const b=document.querySelector('#v-'+cur+' [data-rsym],#v-'+cur+' [data-psym]');if(b){b.click();return;}S.lastSym='AAPL';show(cur);}}
+ ];
+ (window.AIVEmptyQ=window.AIVEmptyQ||[]).push({rules:EF,async run(r,el){
+  const keys=r.keys||[],before={};keys.forEach(k=>before[k]=clone(S[k]));
+  let undo=null;
+  try{undo=await r.fill(el);}catch(e){console.error(e);toast('Couldn\'t add the example. Please try again.',{err:true});return;}
+  save();if(!r.noRender)show(cur);
+  const canUndo=keys.length||typeof undo==='function';
+  const back=async()=>{keys.forEach(k=>{if(before[k]===undefined)delete S[k];else S[k]=before[k];});if(typeof undo==='function')await undo();save();show(cur);toast('Examples removed.');};
+  toast(r.done||'Added examples. Change or delete them any time.',canUndo?{action:'Undo',fn:back,ms:7000}:{});
+ }});
+})();
+
+window.addEventListener('hashchange',()=>show(hashView()));
  show(hashView());
  setInterval(()=>{checkAlerts();if(S.paper.orders.some(o=>o.status==='open'))processOrders().then(()=>{if(cur==='portfolio'&&pfTab==='paper')R.portfolio();});},60000);
  if(prov()==='browser'&&navigator.gpu&&S.settings.llmReady&&S.settings.llmReady===(S.settings.webllmModel||DEFAULT_WEBLLM))setTimeout(()=>getEngine(S.settings.llmReady).catch(e=>console.warn('Model warm-up failed',e)),1500);
@@ -1482,11 +1514,11 @@ function init(){
 init();
 })();
 </script>
-<script src="../legal.js?v=20261127c" defer></script>
-<script src="../mobile.js?v=20261127f" defer></script><script src="../onboard.js?v=20261127d" defer></script>
+<script src="empty-fill.js?v=20261129a"></script>
+<script src="../legal.js?v=20261126a" defer></script>
+<script src="../mobile.js?v=20261126v" defer></script><script src="../onboard.js?v=20261126v" defer></script>
 <script src="../connect.js?v=20261126v" defer></script>
-<script src="aiv-connect.js?v=20261127d"></script>
+<script src="aiv-connect.js?v=20261126v"></script>
 <script src="../askai.js?v=20261126v" defer></script>
-<script src="../aiv-settings.js?v=20261127f" defer></script>
 </body>
 </html>

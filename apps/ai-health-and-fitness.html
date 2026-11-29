@@ -1342,7 +1342,40 @@ function init(){
    st.textContent=`Connected${models.length&&p!=='browser'?` · ${models.length} models available`:''} · ${aiTarget().model} replied “${reply.slice(0,40)}”.`;
   }catch(err){st.textContent='';throw err;}});
 
- window.addEventListener('hashchange',()=>{if(cur==='settings'&&planDirty){planDirty=false;if(!S.plan||S.plan.source!=='ai'){buildPlan();toast('Training plan updated for your new settings');}else toast('Your profile changed — rebuild your plan in Training if you want it to match.',{action:'Rebuild',fn:()=>{buildPlan();refresh();}});}show(hashView());});
+ /* ---------- examples for empty states (button added by empty-fill.js) ---------- */
+(function(){
+ const clone=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
+ const dAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return d;};
+ const dIn=n=>dAgo(-n);
+ const at=(d,h,m)=>{const x=new Date(d);x.setHours(h,m||0,0,0);return x;};
+ const EF=[
+  {m:/^(No workouts yet|Log workouts first|Finished workouts appear here|Log a few workouts)/,label:'Add example workouts',keys:['sessions'],fill(){
+    const ids=Object.keys(EX),pick=(re,i)=>ids.find(k=>re.test(EX[k].name))||ids[i];
+    const A=[pick(/^(barbell )?back squat|^squat/i,0),pick(/bench press/i,1),pick(/row/i,2)],B=[pick(/deadlift/i,3),pick(/overhead press|shoulder press/i,4),pick(/pull.?up|lat pulldown/i,5)];
+    [[6,'Full body A',A,[60,50,40]],[4,'Full body B',B,[80,30,0]],[1,'Full body A',A,[62.5,52.5,42.5]]].forEach(([n,dayName,ex,ws])=>{const st=at(dAgo(n),18,0).getTime();
+      S.sessions.push({id:uid(),start:st,end:st+50*60000,dayName,planDay:null,example:true,ex:ex.map((exId,i)=>({exId,slot:i,sets:[1,2,3].map(()=>({w:ws[i],r:8,done:true}))}))});});}},
+  {m:/^(Log your weight|Log weight in the Body tab|Log measurements twice|Log circumference measurements|Log both sides|Log left and right)/,label:'Add example body data',keys:['measures'],fill(){
+    for(let w=6;w>=0;w--){const date=ymd(dAgo(w*7)),e={date,weight:+(80-(6-w)*0.25).toFixed(1)};if(w===6||w===0)Object.assign(e,{waist:88-(6-w)*0.3,chest:102,armL:34,armR:34.5,thighL:57,thighR:57.5,neck:39});const ex=S.measures.find(m=>m.date===date);if(ex)Object.assign(ex,e);else S.measures.push(e);}
+    S.measures.sort((a,b)=>a.date.localeCompare(b.date));}},
+  {m:/^No habits yet/,label:'Add example habits',keys:['habits'],fill(){S.habits=DEFAULT_HABITS.map(h=>({...h}));}},
+  {m:/^(No grocery list|Create a meal plan to generate a grocery list)/,label:'Add an example list',keys:['grocery'],fill(){[['Chicken breast','Meat'],['Brown rice','Pantry'],['Broccoli','Produce'],['Greek yogurt','Dairy'],['Bananas','Produce']].forEach(([item,section])=>S.grocery.push({id:uid(),item,qty:'',section,done:false}));}},
+  {m:/^(Log meals first|Log meals on at least two days)/,label:'Add example meals',keys:['food'],fill(){
+    const M=[['breakfast','Oatmeal with berries',350,12,58,7],['lunch','Chicken salad',520,42,25,26],['dinner','Salmon, rice and vegetables',650,40,60,24],['snack','Greek yogurt',150,15,8,4]];
+    for(let n=13;n>=0;n--){const d=ymd(dAgo(n)),k=1+((n*7)%5-2)/20;M.forEach(([meal,name,kcal,p,c,f])=>dayFood(d).push({id:uid(),name,g:0,meal,kcal:Math.round(kcal*k),p:Math.round(p*k),c:Math.round(c*k),f:Math.round(f*k),example:true}));}}},
+  {m:/^(Log sleep first|Log sleep from the Home screen)/,label:'Add example sleep',keys:['sleep'],fill(){S.sleep=S.sleep||{};for(let n=13;n>=0;n--)S.sleep[ymd(dAgo(n))]=[7.2,6.5,7.8,8.1,6.9,7.4,7.0][n%7];}}
+ ];
+ (window.AIVEmptyQ=window.AIVEmptyQ||[]).push({rules:EF,async run(r,el){
+  const keys=r.keys||[],before={};keys.forEach(k=>before[k]=clone(S[k]));
+  let undo=null;
+  try{undo=await r.fill(el);}catch(e){console.error(e);toast('Couldn\'t add the example. Please try again.',{err:true});return;}
+  save();if(!r.noRender)show(cur);
+  const canUndo=keys.length||typeof undo==='function';
+  const back=async()=>{keys.forEach(k=>{if(before[k]===undefined)delete S[k];else S[k]=before[k];});if(typeof undo==='function')await undo();save();show(cur);toast('Examples removed.');};
+  toast(r.done||'Added examples. Change or delete them any time.',canUndo?{action:'Undo',fn:back,ms:7000}:{});
+ }});
+})();
+
+window.addEventListener('hashchange',()=>{if(cur==='settings'&&planDirty){planDirty=false;if(!S.plan||S.plan.source!=='ai'){buildPlan();toast('Training plan updated for your new settings');}else toast('Your profile changed — rebuild your plan in Training if you want it to match.',{action:'Rebuild',fn:()=>{buildPlan();refresh();}});}show(hashView());});
  if(!S.plan)buildPlan();
  show(hashView());
  setInterval(()=>{if(S.active)tickElapsed();},1000);
@@ -1351,11 +1384,11 @@ function init(){
 init();
 })();
 </script>
-<script src="../legal.js?v=20261127c" defer></script>
-<script src="../mobile.js?v=20261127f" defer></script><script src="../onboard.js?v=20261127d" defer></script>
+<script src="empty-fill.js?v=20261129a"></script>
+<script src="../legal.js?v=20261126a" defer></script>
+<script src="../mobile.js?v=20261126v" defer></script><script src="../onboard.js?v=20261126v" defer></script>
 <script src="../connect.js?v=20261126v" defer></script>
-<script src="aiv-connect.js?v=20261127d"></script>
+<script src="aiv-connect.js?v=20261126v"></script>
 <script src="../askai.js?v=20261126v" defer></script>
-<script src="../aiv-settings.js?v=20261127f" defer></script>
 </body>
 </html>

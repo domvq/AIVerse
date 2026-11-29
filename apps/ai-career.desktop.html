@@ -1293,18 +1293,45 @@ function init(){icons();bindSettings();
   }catch(err){st.textContent='';throw err;}});
 
 
- window.addEventListener('hashchange',()=>show(hashView()));
+ /* ---------- examples for empty states (button added by empty-fill.js) ---------- */
+(function(){
+ const clone=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
+ const dAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return d;};
+ const dIn=n=>dAgo(-n);
+ const at=(d,h,m)=>{const x=new Date(d);x.setHours(h,m||0,0,0);return x;};
+ const EF=[
+  {m:/^(No applications yet|Nothing here yet|No activity yet|Applications you save or submit appear here|Weekly activity appears once)/,label:'Add example applications',keys:['apps'],fill(){
+    [['Marketing Coordinator','Northwind Labs','Remote','saved',2,''],['Operations Analyst','Brightline Health','Austin, TX','applied',9,'$62k–$75k'],['Project Manager','Cobalt Systems','Denver, CO','interview',18,'$85k–$100k'],['Customer Success Lead','Harbor & Co','Chicago, IL','offer',30,'$70k–$82k']].forEach(([title,company,location,status,n,salary])=>{
+      const dates={saved:ymd(dAgo(n))};if(status!=='saved')dates.applied=ymd(dAgo(n-1));if(status==='interview'||status==='offer')dates.interview=ymd(dAgo(Math.max(1,n-8)));if(status==='offer')dates.offer=ymd(dAgo(2));
+      S.apps.unshift({id:uid(),jobId:'',title,company,location,url:'',source:'Example',status,dates,created:dAgo(n).getTime(),salary,notes:'',followUp:status==='applied'?ymd(dIn(2)):'',contacts:[],interviews:[],materials:{},match:null,example:true});});}},
+  {m:/^No offers yet/,label:'Add example offers',keys:['offers'],fill(){S.offers=(S.offers||[]).concat([{id:uid(),company:'Harbor & Co',role:'Customer Success Lead',base:78000,bonus:5,signing:2000,equity:0,match:4,pto:20,remote:'hybrid',commute:25,deadline:ymd(dIn(7)),notes:'Good benefits',example:true},{id:uid(),company:'Cobalt Systems',role:'Project Manager',base:92000,bonus:8,signing:0,equity:5000,match:3,pto:15,remote:'remote',commute:0,deadline:ymd(dIn(10)),notes:'Fast-growing team',example:true}]);}},
+  {m:/^No (experience|education|projects) yet/,label:'Add an example',keys:['resume'],fill(el){const want=((/No (\w+) yet/.exec(el?el.textContent:'')||[])[1]||'').toLowerCase();
+    const ex={experience:{title:'Project Coordinator',company:'Northwind Labs',location:'Remote',start:'Mar 2022',end:'',current:true,bullets:['Coordinated 12 cross-team projects and delivered 90% on time','Built a weekly reporting dashboard that cut status meetings by half']},education:{degree:'B.S. Business Administration',school:'State University',end:'May 2021',details:'Dean\'s list'},projects:{name:'Budget tracker app',link:'',tech:'Google Sheets, Apps Script',desc:'Automated a shared budget for a 40-person club'}};
+    for(const k of Object.keys(ex))if((!want||k===want)&&!(S.resume[k]||[]).length){S.resume[k]=[{id:uid(),...ex[k]}];}S.resume.updated=Date.now();}}
+ ];
+ (window.AIVEmptyQ=window.AIVEmptyQ||[]).push({rules:EF,async run(r,el){
+  const keys=r.keys||[],before={};keys.forEach(k=>before[k]=clone(S[k]));
+  let undo=null;
+  try{undo=await r.fill(el);}catch(e){console.error(e);toast('Couldn\'t add the example. Please try again.',{err:true});return;}
+  save();if(!r.noRender)show(cur);
+  const canUndo=keys.length||typeof undo==='function';
+  const back=async()=>{keys.forEach(k=>{if(before[k]===undefined)delete S[k];else S[k]=before[k];});if(typeof undo==='function')await undo();save();show(cur);toast('Examples removed.');};
+  toast(r.done||'Added examples. Change or delete them any time.',canUndo?{action:'Undo',fn:back,ms:7000}:{});
+ }});
+})();
+
+window.addEventListener('hashchange',()=>show(hashView()));
  show(hashView());
  if(prov()==='browser'&&navigator.gpu&&S.settings.llmReady&&S.settings.llmReady===(S.settings.webllmModel||DEFAULT_WEBLLM))setTimeout(()=>getEngine(S.settings.llmReady).catch(e=>console.warn('Model warm-up failed',e)),1500);
 }
 init();
 })();
 </script>
-<script src="../legal.js?v=20261127c" defer></script>
-<script src="../mobile.js?v=20261127f" defer></script><script src="../onboard.js?v=20261127d" defer></script>
+<script src="empty-fill.js?v=20261129a"></script>
+<script src="../legal.js?v=20261126a" defer></script>
+<script src="../mobile.js?v=20261126v" defer></script><script src="../onboard.js?v=20261126v" defer></script>
 <script src="../connect.js?v=20261126v" defer></script>
-<script src="aiv-connect.js?v=20261127d"></script>
+<script src="aiv-connect.js?v=20261126v"></script>
 <script src="../askai.js?v=20261126v" defer></script>
-<script src="../aiv-settings.js?v=20261127f" defer></script>
 </body>
 </html>

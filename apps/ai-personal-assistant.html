@@ -1454,7 +1454,33 @@ function init(){
  $('#btnWipe').onclick=()=>{if(!confirm('Erase all tasks, events, dates, plans, notes and settings from this browser? This cannot be undone.'))return;localStorage.removeItem(KEY);sessionStorage.removeItem('aide.gt');location.reload();};
  // date & default fields
  $('#travStart').min=todayStr();
- window.addEventListener('hashchange',()=>show(hashView()));
+ /* ---------- examples for empty states (button added by empty-fill.js) ---------- */
+(function(){
+ const clone=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
+ const dAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return d;};
+ const dIn=n=>dAgo(-n);
+ const at=(d,h,m)=>{const x=new Date(d);x.setHours(h,m||0,0,0);return x;};
+ const EF=[
+  {m:/^(Nothing scheduled today|No events\.)/,label:'Add example events',keys:['events'],fill(){const d=new Date();[['Team check-in',9,30,10,0],['Lunch with Sam',12,30,13,30],['Gym',18,0,19,0]].forEach(([title,h1,m1,h2,m2])=>addEvent({title,start:localISO(at(d,h1,m1)),end:localISO(at(d,h2,m2)),example:true},true));}},
+  {m:/^(No open tasks|Nothing open\.|Nothing here)/,label:'Add example tasks',keys:['tasks'],fill(){[['Reply to emails','high',0],['Pick up groceries','medium',1],['Book a dentist appointment','low',3]].forEach(([title,priority,n])=>addTask({title,priority,due:ymd(dIn(n)),example:true},true));}},
+  {m:/^(Nothing coming up|Nothing in the next few days|No reminders)/,label:'Add example reminders',keys:['reminders'],fill(){addReminder({title:'Call the dentist',at:localISO(at(dIn(1),9,0)),example:true},true);addReminder({title:'Pay rent',at:localISO(at(dIn(2),10,0)),example:true},true);}},
+  {m:/^(No dates yet|Add birthdays and anniversaries)/,label:'Add example dates',keys:['dates'],fill(){const a=dIn(12),b=dIn(40);addDate({name:'Mom',kind:'birthday',month:a.getMonth()+1,day:a.getDate(),example:true},true);addDate({name:'Alex and Jordan',kind:'anniversary',month:b.getMonth()+1,day:b.getDate(),example:true},true);}},
+  {m:/^No habits yet/,label:'Add example habits',keys:['habits'],fill(){xhInit();['Drink water','Read 20 minutes','Take a walk'].forEach(name=>S.habits.push({id:uid(),name,target:1,days:[],created:Date.now(),log:{},example:true}));}},
+  {m:/^No notes yet/,label:'Add an example note',keys:['notes'],fill(){xnInit();S.notes.unshift({id:uid(),title:'Grocery list',body:'- Milk\n- Eggs\n- Spinach\n- Coffee',items:null,pinned:false,updated:Date.now(),example:true});}},
+  {m:/^Count down to/,label:'Add an example countdown',keys:['countdowns'],fill(){xcInit();S.countdowns.push({id:uid(),title:'Summer trip',date:ymd(dIn(60)),example:true});}}
+ ];
+ (window.AIVEmptyQ=window.AIVEmptyQ||[]).push({rules:EF,async run(r,el){
+  const keys=r.keys||[],before={};keys.forEach(k=>before[k]=clone(S[k]));
+  let undo=null;
+  try{undo=await r.fill(el);}catch(e){console.error(e);toast('Couldn\'t add the example. Please try again.',{err:true});return;}
+  save();if(!r.noRender)show(cur);
+  const canUndo=keys.length||typeof undo==='function';
+  const back=async()=>{keys.forEach(k=>{if(before[k]===undefined)delete S[k];else S[k]=before[k];});if(typeof undo==='function')await undo();save();show(cur);toast('Examples removed.');};
+  toast(r.done||'Added examples. Change or delete them any time.',canUndo?{action:'Undo',fn:back,ms:7000}:{});
+ }});
+})();
+
+window.addEventListener('hashchange',()=>show(hashView()));
  gUI();show(hashView());tick();
  if(prov()==='browser'&&navigator.gpu&&S.settings.llmReady&&S.settings.llmReady===(S.settings.webllmModel||DEFAULT_WEBLLM))setTimeout(()=>getEngine(S.settings.llmReady).catch(e=>console.warn('Model warm-up failed',e)),1500);setInterval(tick,30000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();refresh();}});
@@ -1462,11 +1488,11 @@ function init(){
 init();
 })();
 </script>
-<script src="../legal.js?v=20261127c" defer></script>
-<script src="../mobile.js?v=20261127f" defer></script><script src="../onboard.js?v=20261127d" defer></script>
+<script src="empty-fill.js?v=20261129a"></script>
+<script src="../legal.js?v=20261126a" defer></script>
+<script src="../mobile.js?v=20261126v" defer></script><script src="../onboard.js?v=20261126v" defer></script>
 <script src="../connect.js?v=20261126v" defer></script>
-<script src="aiv-connect.js?v=20261127d"></script>
+<script src="aiv-connect.js?v=20261126v"></script>
 <script src="../askai.js?v=20261126v" defer></script>
-<script src="../aiv-settings.js?v=20261127f" defer></script>
 </body>
 </html>

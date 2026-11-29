@@ -1343,7 +1343,30 @@ function init(){icons();bindSettings();extBridge();
   }catch(err){st.textContent='';throw err;}});
 
 
- window.addEventListener('hashchange',()=>show(hashView()));
+ /* ---------- examples for empty states (button added by empty-fill.js) ---------- */
+(function(){
+ const clone=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
+ const dAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return d;};
+ const dIn=n=>dAgo(-n);
+ const at=(d,h,m)=>{const x=new Date(d);x.setHours(h,m||0,0,0);return x;};
+ function efPic(i){const P=[['#ff9a5a','#ffd27a','#6b3f69','#2d1e3a'],['#7ec8e3','#e8f6fb','#1f6f8b','#0f3d54'],['#141a3a','#2c3e74','#f6c453','#0a0d1f'],['#f4a259','#f8d9a0','#bc4b51','#5b2a2f']][i%4];const c=document.createElement('canvas');c.width=1200;c.height=900;const g=c.getContext('2d');const sky=g.createLinearGradient(0,0,0,900);sky.addColorStop(0,P[0]);sky.addColorStop(1,P[1]);g.fillStyle=sky;g.fillRect(0,0,1200,900);g.fillStyle=P[2];g.beginPath();g.arc(820,330,110,0,Math.PI*2);g.fill();
+  g.fillStyle=P[3];g.beginPath();g.moveTo(0,640);for(let x=0;x<=1200;x+=40)g.lineTo(x,640-Math.sin(x/170+i)*70-Math.cos(x/90)*25);g.lineTo(1200,900);g.lineTo(0,900);g.fill();g.globalAlpha=.55;g.beginPath();g.moveTo(0,720);for(let x=0;x<=1200;x+=40)g.lineTo(x,720-Math.sin(x/120+i*2)*45);g.lineTo(1200,900);g.lineTo(0,900);g.fill();g.globalAlpha=1;return c;}
+ const EF=[
+  {m:/^(Nothing saved yet|Library is empty|Your library is empty|Saved edits, generated images)/,label:'Add example photos',async fill(){const ids=[];for(const [i,name] of ['Sunset hills','Ocean morning','Night city','Desert dusk'].entries()){const r=await saveItem({c:efPic(i),name,source:'example'});const id=r&&(r.id||r);if(typeof id==='string'||typeof id==='number')ids.push(id);}await refreshLib();return ids.length?async()=>{for(const id of ids)await DB.del(id);await refreshLib();}:null;}},
+  {m:/^Add 2 to 9 photos/,label:'Use example photos',fill(){const n=CL.imgs.length;for(let i=0;i<4;i++)CL.imgs.push(efPic(i));return()=>{CL.imgs.length=n;};}}
+ ];
+ (window.AIVEmptyQ=window.AIVEmptyQ||[]).push({rules:EF,async run(r,el){
+  const keys=r.keys||[],before={};keys.forEach(k=>before[k]=clone(S[k]));
+  let undo=null;
+  try{undo=await r.fill(el);}catch(e){console.error(e);toast('Couldn\'t add the example. Please try again.',{err:true});return;}
+  save();if(!r.noRender)show(cur);
+  const canUndo=keys.length||typeof undo==='function';
+  const back=async()=>{keys.forEach(k=>{if(before[k]===undefined)delete S[k];else S[k]=before[k];});if(typeof undo==='function')await undo();save();show(cur);toast('Examples removed.');};
+  toast(r.done||'Added examples. Change or delete them any time.',canUndo?{action:'Undo',fn:back,ms:7000}:{});
+ }});
+})();
+
+window.addEventListener('hashchange',()=>show(hashView()));
  refreshLib().then(()=>show(hashView()));
  if(prov()==='browser'&&navigator.gpu&&S.settings.llmReady&&S.settings.llmReady===(S.settings.webllmModel||DEFAULT_WEBLLM))setTimeout(()=>getEngine(S.settings.llmReady).catch(e=>console.warn('Model warm-up failed',e)),1500);
 }
@@ -1351,11 +1374,11 @@ init();
 })();
 </script>
 <script src="video-studio.js?v=20261126c"></script>
-<script src="../legal.js?v=20261127c" defer></script>
-<script src="../mobile.js?v=20261127f" defer></script><script src="../onboard.js?v=20261127d" defer></script>
+<script src="empty-fill.js?v=20261129a"></script>
+<script src="../legal.js?v=20261126a" defer></script>
+<script src="../mobile.js?v=20261126v" defer></script><script src="../onboard.js?v=20261126v" defer></script>
 <script src="../connect.js?v=20261126v" defer></script>
-<script src="aiv-connect.js?v=20261127d"></script>
+<script src="aiv-connect.js?v=20261126v"></script>
 <script src="../askai.js?v=20261126v" defer></script>
-<script src="../aiv-settings.js?v=20261127f" defer></script>
 </body>
 </html>

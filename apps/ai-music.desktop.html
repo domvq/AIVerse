@@ -1184,18 +1184,39 @@ function init(){icons();bindSettings();
   }catch(err){st.textContent='';throw err;}});
 
 
- window.addEventListener('hashchange',()=>show(hashView()));
+ /* ---------- examples for empty states (button added by empty-fill.js) ---------- */
+(function(){
+ const clone=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
+ const dAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return d;};
+ const dIn=n=>dAgo(-n);
+ const at=(d,h,m)=>{const x=new Date(d);x.setHours(h,m||0,0,0);return x;};
+ const EF=[
+  {m:/^(No taste profile|Your taste profile is empty)/,label:'Add an example taste',keys:['taste'],fill(){S.taste=S.taste||{tracks:{},artists:{},genres:{}};Object.assign(S.taste.artists,{'Dua Lipa':3,'The Weeknd':2.6,'SZA':2.2,'Arctic Monkeys':1.8,'Billie Eilish':1.5});Object.assign(S.taste.genres,{'Pop':3,'R&B':2.2,'Indie':1.8,'Alternative':1.2});}},
+  {m:/^(No playlists yet|No saved playlists yet|Playlists you save appear here)/,label:'Make an example playlist',noRender:true,keepScroll:true,done:'Making an example playlist…',fill(){startCreate('vibe',{text:'Chill evening drive',auto:true});}}
+ ];
+ (window.AIVEmptyQ=window.AIVEmptyQ||[]).push({rules:EF,async run(r,el){
+  const keys=r.keys||[],before={};keys.forEach(k=>before[k]=clone(S[k]));
+  let undo=null;
+  try{undo=await r.fill(el);}catch(e){console.error(e);toast('Couldn\'t add the example. Please try again.',{err:true});return;}
+  save();if(!r.noRender)show(cur);
+  const canUndo=keys.length||typeof undo==='function';
+  const back=async()=>{keys.forEach(k=>{if(before[k]===undefined)delete S[k];else S[k]=before[k];});if(typeof undo==='function')await undo();save();show(cur);toast('Examples removed.');};
+  toast(r.done||'Added examples. Change or delete them any time.',canUndo?{action:'Undo',fn:back,ms:7000}:{});
+ }});
+})();
+
+window.addEventListener('hashchange',()=>show(hashView()));
  show(hashView());
  if(prov()==='browser'&&navigator.gpu&&S.settings.llmReady&&S.settings.llmReady===(S.settings.webllmModel||DEFAULT_WEBLLM))setTimeout(()=>getEngine(S.settings.llmReady).catch(e=>console.warn('Model warm-up failed',e)),1500);
 }
 init();
 })();
 </script>
-<script src="../legal.js?v=20261127c" defer></script>
-<script src="../mobile.js?v=20261127f" defer></script><script src="../onboard.js?v=20261127d" defer></script>
+<script src="empty-fill.js?v=20261129a"></script>
+<script src="../legal.js?v=20261126a" defer></script>
+<script src="../mobile.js?v=20261126v" defer></script><script src="../onboard.js?v=20261126v" defer></script>
 <script src="../connect.js?v=20261126v" defer></script>
-<script src="aiv-connect.js?v=20261127d"></script>
+<script src="aiv-connect.js?v=20261126v"></script>
 <script src="../askai.js?v=20261126v" defer></script>
-<script src="../aiv-settings.js?v=20261127f" defer></script>
 </body>
 </html>
