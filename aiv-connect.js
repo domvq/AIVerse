@@ -323,6 +323,74 @@
   }
 
   /* =====================================================================
+     REPORT AI CONTENT — Google Play's AI-generated content policy: people can
+     flag offensive AI output without leaving the app. Adds a "Report" button
+     next to the Copy / Save / Download buttons the apps show under AI results.
+     Inside AIV X the report goes to AIV X, which saves it to the person's
+     account (users/{uid}/reports). Opened directly, it starts an email to us.
+     ===================================================================== */
+  var reportSink = null;
+  var REPORT_WORDS = /^(copy|copy text|download|download \.txt|save|save playlist|edit|print \/ pdf|export|regenerate|try again)$/i;
+  var NEEDS_MEDIA = /^(save|edit)$/i;           // a plain Save/Edit is often a form, so only near an image/video/audio
+  function rpNearMedia(el) {
+    for (var i = 0, n = el; i < 5 && n; i++, n = n.parentElement) { if (n.querySelector && n.querySelector("img,video,audio,canvas")) return true; }
+    return false;
+  }
+  function rpBox(row) {                          // the AI result a button row belongs to
+    var n = row;
+    for (var i = 0; i < 4 && n.parentElement && n.parentElement !== document.body; i++) {
+      n = n.parentElement;
+      if (n.querySelector("img,video,audio") || (n.innerText || "").trim().length > 60) return n;
+    }
+    return row.parentElement || row;
+  }
+  function rpScan() {
+    if (/^#?(settings|account)/i.test(location.hash)) return;
+    var btns = document.querySelectorAll("button, a.btn");
+    for (var i = 0; i < btns.length; i++) {
+      var b = btns[i];
+      if (b.classList.contains("aiv-report")) continue;
+      var t = (b.textContent || "").replace(/\s+/g, " ").trim();
+      if (!REPORT_WORDS.test(t)) continue;
+      var row = b.parentElement;
+      if (!row || row.querySelector(":scope > .aiv-report")) continue;
+      if (row.closest("form, nav, header, [role=tablist], [data-set]")) continue;
+      if (NEEDS_MEDIA.test(t) && !rpNearMedia(row)) continue;
+      var r = document.createElement("button");
+      r.type = "button";
+      r.className = String(b.className || "").replace(/\b(primary|danger|on|active)\b/g, "").trim() + " aiv-report";
+      r.textContent = "Report";
+      r.title = "Report offensive or harmful AI content";
+      r.setAttribute("aria-label", "Report this AI content");
+      row.appendChild(r);
+    }
+  }
+  function rpSend(btn) {
+    var box = rpBox(btn.parentElement);
+    var clone = box.cloneNode(true);
+    Array.prototype.forEach.call(clone.querySelectorAll("button, script, style, input, select, textarea"), function (x) { x.remove(); });
+    var text = (clone.innerText || clone.textContent || "").replace(/\n{3,}/g, "\n\n").trim().slice(0, 4000);
+    var media = box.querySelector("img[src], video[src], audio[src], video source[src], audio source[src]");
+    var src = media ? String(media.getAttribute("src") || "") : "";
+    var alt = media && media.getAttribute("alt") ? String(media.getAttribute("alt")) : "";
+    if (alt && text.indexOf(alt) < 0) text = ("Prompt: " + alt + "\n" + text).trim();
+    var rep = { text: text, image: /^https?:/i.test(src) ? src.slice(0, 1000) : "", screen: location.hash.replace("#", "") };
+    if (reportSink) { reportSink(rep); return; }
+    location.href = "mailto:team@aiverse.it.com?subject=" + encodeURIComponent("AI Verse report: " + document.title) +
+      "&body=" + encodeURIComponent("What's wrong:\n\n\nAI content:\n" + text.slice(0, 1500) + (rep.image ? "\n" + rep.image : ""));
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target && e.target.closest ? e.target.closest(".aiv-report") : null;
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation(); rpSend(b);
+  }, true);
+  var rpTimer = 0;
+  function rpQueue() { if (!rpTimer) rpTimer = setTimeout(function () { rpTimer = 0; try { rpScan(); } catch (e) {} }, 120); }
+  if (window.MutationObserver) new MutationObserver(rpQueue).observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener("hashchange", rpQueue);
+  rpQueue();
+
+  /* =====================================================================
      MODE A — running inside AIV X
      ===================================================================== */
   var embedded = window.parent !== window;
@@ -346,6 +414,7 @@
         setTimeout(function () { if (waiting[id]) { delete waiting[id]; rej(new Error("timeout")); } }, 15000);
       });
     };
+    reportSink = function (r) { r.type = "report"; send(r); };
     window.addEventListener("message", function (e) {
       if (AIVX_ORIGINS.indexOf(e.origin) < 0) return;
       parentOrigin = e.origin;
